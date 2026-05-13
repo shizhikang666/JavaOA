@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_1knojsb" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.25.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.21.0">
+  <bpmn:process id="Process_sale_project_product_return" name="退货流程" isExecutable="true" camunda:historyTimeToLive="99999">
+    <bpmn:startEvent id="Event_09dguuq" name="申请退货" camunda:initiator="initiator">
+      <bpmn:extensionElements>
+        <camunda:formData>
+          <camunda:formField id="copyUserIdList" label="抄送人编号" type="string" />
+          <camunda:formField id="approveUserIdList" label="审批人编号" type="string" />
+          <camunda:formField id="remark" label="备注" type="string" />
+          <camunda:formField id="title" label="标题" type="string" />
+          <camunda:formField id="amount" label="变更金额金额" type="long" />
+          <camunda:formField id="fileList" label="文件列表" type="string" />
+          <camunda:formField id="projectId" label="项目编号" type="string" />
+          <camunda:formField id="projectProductItems" label="退货关联产品单" type="string" />
+        </camunda:formData>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>Flow_1r574wf</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Activity_cc" name="抄送参与人" camunda:class="vip.xiaonuo.biz.modular.bizprocess.delegate.base.CopyUserDelegate">
+      <bpmn:documentation>设置状态，设置租户id ,设置类型为项目收款</bpmn:documentation>
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:outputParameter name="status">progress</camunda:outputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1r574wf</bpmn:incoming>
+      <bpmn:outgoing>Flow_0f2uyzn</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Activity_approval" name="参与人审批" camunda:assignee="${user}">
+      <bpmn:extensionElements>
+        <camunda:formData>
+          <camunda:formField id="approval" label="是否同意" type="boolean" defaultValue="false" />
+          <camunda:formField id="comment" label="审批意见" type="string" />
+          <camunda:formField id="state" label="任务状态" type="string" />
+        </camunda:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_0f2uyzn</bpmn:incoming>
+      <bpmn:outgoing>Flow_1qzr01y</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics isSequential="true" camunda:collection="approveUserIdList" camunda:elementVariable="user">
+        <bpmn:completionCondition xsi:type="bpmn:tFormalExpression">${nrOfInstances == nrOfCompletedInstances|| !approval}</bpmn:completionCondition>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Activity_0u14yk5" name="创建退货单" camunda:class="vip.xiaonuo.biz.modular.bizprocess.delegate.project.BizSaleProjectReturnProductApproveDelegate">
+      <bpmn:documentation>创建退货单，退货返回库存</bpmn:documentation>
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:outputParameter name="status">AGREE</camunda:outputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_0jvq8hk</bpmn:incoming>
+      <bpmn:outgoing>Flow_1puh0rd</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_1q6ckfm" name="结束">
+      <bpmn:incoming>Flow_1puh0rd</bpmn:incoming>
+      <bpmn:incoming>Flow_12lzrb0</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:scriptTask id="Activity_REJECT" name="标记流程状态" scriptFormat="javascript">
+      <bpmn:incoming>Flow_0rgx3ly</bpmn:incoming>
+      <bpmn:outgoing>Flow_12lzrb0</bpmn:outgoing>
+      <bpmn:script>var cancel =  execution.getVariable("cancel");
+var status = cancel?"cancel":"REJECT";
+execution.setVariable("status",status);</bpmn:script>
+    </bpmn:scriptTask>
+    <bpmn:exclusiveGateway id="Gateway_0ba0niu" name="判断是否同意">
+      <bpmn:incoming>Flow_1qzr01y</bpmn:incoming>
+      <bpmn:outgoing>Flow_0rgx3ly</bpmn:outgoing>
+      <bpmn:outgoing>Flow_0jvq8hk</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_1r574wf" sourceRef="Event_09dguuq" targetRef="Activity_cc" />
+    <bpmn:sequenceFlow id="Flow_0f2uyzn" sourceRef="Activity_cc" targetRef="Activity_approval" />
+    <bpmn:sequenceFlow id="Flow_1qzr01y" sourceRef="Activity_approval" targetRef="Gateway_0ba0niu" />
+    <bpmn:sequenceFlow id="Flow_1puh0rd" sourceRef="Activity_0u14yk5" targetRef="Event_1q6ckfm" />
+    <bpmn:sequenceFlow id="Flow_12lzrb0" sourceRef="Activity_REJECT" targetRef="Event_1q6ckfm" />
+    <bpmn:sequenceFlow id="Flow_0rgx3ly" name="拒绝" sourceRef="Gateway_0ba0niu" targetRef="Activity_REJECT">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!approval}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_0jvq8hk" sourceRef="Gateway_0ba0niu" targetRef="Activity_0u14yk5" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_sale_project_product_return">
+      <bpmndi:BPMNShape id="BPMNShape_1adt755" bpmnElement="Event_09dguuq">
+        <dc:Bounds x="162" y="112" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="159" y="155" width="45" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_1xpp6p3_di" bpmnElement="Activity_cc">
+        <dc:Bounds x="290" y="90" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_0bk4d5w_di" bpmnElement="Activity_approval">
+        <dc:Bounds x="440" y="90" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_0rg3sk2_di" bpmnElement="Activity_0u14yk5">
+        <dc:Bounds x="770" y="90" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_1q6ckfm_di" bpmnElement="Event_1q6ckfm">
+        <dc:Bounds x="992" y="452" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="999" y="498" width="22" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_1xlgt9o_di" bpmnElement="Activity_REJECT">
+        <dc:Bounds x="570" y="430" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_0ba0niu_di" bpmnElement="Gateway_0ba0niu" isMarkerVisible="true">
+        <dc:Bounds x="595" y="105" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="586" y="81" width="67" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1r574wf_di" bpmnElement="Flow_1r574wf">
+        <di:waypoint x="198" y="130" />
+        <di:waypoint x="290" y="130" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0f2uyzn_di" bpmnElement="Flow_0f2uyzn">
+        <di:waypoint x="390" y="130" />
+        <di:waypoint x="440" y="130" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1qzr01y_di" bpmnElement="Flow_1qzr01y">
+        <di:waypoint x="540" y="130" />
+        <di:waypoint x="595" y="130" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1puh0rd_di" bpmnElement="Flow_1puh0rd">
+        <di:waypoint x="870" y="130" />
+        <di:waypoint x="1010" y="130" />
+        <di:waypoint x="1010" y="452" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12lzrb0_di" bpmnElement="Flow_12lzrb0">
+        <di:waypoint x="670" y="470" />
+        <di:waypoint x="992" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0rgx3ly_di" bpmnElement="Flow_0rgx3ly">
+        <di:waypoint x="620" y="155" />
+        <di:waypoint x="620" y="430" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="619" y="394" width="22" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0jvq8hk_di" bpmnElement="Flow_0jvq8hk">
+        <di:waypoint x="645" y="130" />
+        <di:waypoint x="770" y="130" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

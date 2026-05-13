@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_1s2f80c" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.25.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.21.0">
+  <bpmn:process id="Process_payment" name="收入流程" isExecutable="true" camunda:historyTimeToLive="9999">
+    <bpmn:startEvent id="StartEvent_1" name="添加收款" camunda:initiator="initiator">
+      <bpmn:extensionElements>
+        <camunda:formData>
+          <camunda:formField id="copyUserIdList" label="抄送人编号" type="string" />
+          <camunda:formField id="approveUserIdList" label="审批人编号" type="string" />
+          <camunda:formField id="remark" label="备注" type="string" />
+          <camunda:formField id="title" label="标题" type="string" />
+          <camunda:formField id="amount" label="收款金额" type="long" />
+          <camunda:formField id="accountId" label="收款账户" type="string" />
+          <camunda:formField id="treasurer" label="财务用户编号" type="string" />
+          <camunda:formField id="payer" label="打款人" type="string">
+            <camunda:validation />
+          </camunda:formField>
+          <camunda:formField id="payerTime" label="打款日期" type="date" />
+          <camunda:formField id="settlementCategory" label="string" type="string" />
+        </camunda:formData>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>Flow_12c5dt1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Activity_cc" name="抄送参与人" camunda:class="vip.xiaonuo.biz.modular.bizprocess.delegate.base.CopyUserDelegate">
+      <bpmn:documentation>设置状态，设置租户id ,设置类型为项目收款</bpmn:documentation>
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:outputParameter name="status">progress</camunda:outputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_12c5dt1</bpmn:incoming>
+      <bpmn:outgoing>Flow_0j3g8j4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Activity_approval" name="参与人审批" camunda:assignee="${user}">
+      <bpmn:extensionElements>
+        <camunda:formData>
+          <camunda:formField id="approval" label="是否同意" type="boolean" defaultValue="false" />
+          <camunda:formField id="comment" label="审批意见" type="string" />
+          <camunda:formField id="state" label="任务状态" type="string" />
+        </camunda:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_0j3g8j4</bpmn:incoming>
+      <bpmn:outgoing>Flow_19bbu7c</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics isSequential="true" camunda:collection="approveUserIdList" camunda:elementVariable="user">
+        <bpmn:completionCondition xsi:type="bpmn:tFormalExpression">${nrOfInstances == nrOfCompletedInstances|| !approval}</bpmn:completionCondition>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_payment_approval" name="财务确认" camunda:assignee="${treasurer}">
+      <bpmn:extensionElements>
+        <camunda:formData>
+          <camunda:formField id="approval" label="是否同意" type="boolean" />
+          <camunda:formField id="state" label="任务状态" type="string" />
+          <camunda:formField id="comment" label="审批意见" type="string" />
+          <camunda:formField id="settlementCategory" label="结算分类" type="string" />
+          <camunda:formField id="accountId" label="结算账户" type="string" />
+          <camunda:formField id="payerTime" label="付款时间" type="date" />
+        </camunda:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_0qugpsx</bpmn:incoming>
+      <bpmn:incoming>Flow_1jpm194</bpmn:incoming>
+      <bpmn:outgoing>Flow_1g3s3g9</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Activity_1x8mdai" name="添加收款记录，创建流水" camunda:class="vip.xiaonuo.biz.modular.bizprocess.delegate.payment.BizPaymentApproveDelegate">
+      <bpmn:documentation>成功通过添加账户收款记录流水，增加收款记录</bpmn:documentation>
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:outputParameter name="status">AGREE</camunda:outputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_0edxmrs</bpmn:incoming>
+      <bpmn:outgoing>Flow_1n5nb2g</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_148gpcc" name="结束">
+      <bpmn:incoming>Flow_1n5nb2g</bpmn:incoming>
+      <bpmn:incoming>Flow_0jh1vs7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gateway_09xuwwv">
+      <bpmn:incoming>Flow_1g3s3g9</bpmn:incoming>
+      <bpmn:outgoing>Flow_0edxmrs</bpmn:outgoing>
+      <bpmn:outgoing>Flow_0q2wqgp</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:scriptTask id="Activity_0jcb45h" name="标记流程状态" scriptFormat="javascript">
+      <bpmn:incoming>Flow_0q2wqgp</bpmn:incoming>
+      <bpmn:incoming>Flow_1yexaoj</bpmn:incoming>
+      <bpmn:outgoing>Flow_0jh1vs7</bpmn:outgoing>
+      <bpmn:script>var cancel =  execution.getVariable("cancel");
+var status = cancel?"cancel":"REJECT";
+execution.setVariable("status",status);</bpmn:script>
+    </bpmn:scriptTask>
+    <bpmn:exclusiveGateway id="Gateway_0edl708" name="判断是否同意">
+      <bpmn:incoming>Flow_19bbu7c</bpmn:incoming>
+      <bpmn:outgoing>Flow_0qugpsx</bpmn:outgoing>
+      <bpmn:outgoing>Flow_1jpm194</bpmn:outgoing>
+      <bpmn:outgoing>Flow_1yexaoj</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_12c5dt1" sourceRef="StartEvent_1" targetRef="Activity_cc" />
+    <bpmn:sequenceFlow id="Flow_0j3g8j4" sourceRef="Activity_cc" targetRef="Activity_approval" />
+    <bpmn:sequenceFlow id="Flow_19bbu7c" sourceRef="Activity_approval" targetRef="Gateway_0edl708" />
+    <bpmn:sequenceFlow id="Flow_0qugpsx" name="通过" sourceRef="Gateway_0edl708" targetRef="Activity_payment_approval">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approval}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_1jpm194" sourceRef="Gateway_0edl708" targetRef="Activity_payment_approval">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approval}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_1g3s3g9" sourceRef="Activity_payment_approval" targetRef="Gateway_09xuwwv" />
+    <bpmn:sequenceFlow id="Flow_0edxmrs" name="通过" sourceRef="Gateway_09xuwwv" targetRef="Activity_1x8mdai">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approval}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_1n5nb2g" sourceRef="Activity_1x8mdai" targetRef="Event_148gpcc" />
+    <bpmn:sequenceFlow id="Flow_0jh1vs7" sourceRef="Activity_0jcb45h" targetRef="Event_148gpcc" />
+    <bpmn:sequenceFlow id="Flow_0q2wqgp" name="拒绝" sourceRef="Gateway_09xuwwv" targetRef="Activity_0jcb45h">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!approval}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_1yexaoj" name="拒绝" sourceRef="Gateway_0edl708" targetRef="Activity_0jcb45h">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!approval}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_payment">
+      <bpmndi:BPMNShape id="BPMNShape_0i195rx" bpmnElement="StartEvent_1">
+        <dc:Bounds x="172" y="122" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="169" y="165" width="44" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_14zyiig" bpmnElement="Activity_cc">
+        <dc:Bounds x="300" y="100" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_1wb3jao" bpmnElement="Activity_approval">
+        <dc:Bounds x="450" y="100" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_16fj43k" bpmnElement="Activity_payment_approval">
+        <dc:Bounds x="780" y="100" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_1yveo41" bpmnElement="Activity_1x8mdai">
+        <dc:Bounds x="1150" y="100" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_1o9q5hb" bpmnElement="Event_148gpcc">
+        <dc:Bounds x="1342" y="205" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1349" y="248" width="22" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_0ad9mh9" bpmnElement="Gateway_09xuwwv" isMarkerVisible="true">
+        <dc:Bounds x="965" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_0vrdyor" bpmnElement="Activity_0jcb45h">
+        <dc:Bounds x="940" y="483" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_19pg0cy" bpmnElement="Gateway_0edl708" isMarkerVisible="true">
+        <dc:Bounds x="625" y="115" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="617" y="85" width="67" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_0v8uro2" bpmnElement="Flow_12c5dt1">
+        <di:waypoint x="208" y="140" />
+        <di:waypoint x="300" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_1ug93ld" bpmnElement="Flow_0j3g8j4">
+        <di:waypoint x="400" y="140" />
+        <di:waypoint x="450" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_0gy09vr" bpmnElement="Flow_19bbu7c">
+        <di:waypoint x="550" y="140" />
+        <di:waypoint x="625" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_0d24xof" bpmnElement="Flow_0qugpsx">
+        <di:waypoint x="675" y="140" />
+        <di:waypoint x="780" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="717" y="122" width="22" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_1knhaud" bpmnElement="Flow_1jpm194">
+        <di:waypoint x="675" y="140" />
+        <di:waypoint x="780" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_01c4k0z" bpmnElement="Flow_1g3s3g9">
+        <di:waypoint x="880" y="140" />
+        <di:waypoint x="965" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_0y6tapz" bpmnElement="Flow_0edxmrs">
+        <di:waypoint x="1015" y="140" />
+        <di:waypoint x="1150" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1068" y="122" width="22" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_0d8fo6r" bpmnElement="Flow_1n5nb2g">
+        <di:waypoint x="1250" y="140" />
+        <di:waypoint x="1360" y="140" />
+        <di:waypoint x="1360" y="205" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_0kyg0pw" bpmnElement="Flow_0jh1vs7">
+        <di:waypoint x="1040" y="523" />
+        <di:waypoint x="1181" y="523" />
+        <di:waypoint x="1181" y="223" />
+        <di:waypoint x="1342" y="223" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_1201frr" bpmnElement="Flow_0q2wqgp">
+        <di:waypoint x="990" y="165" />
+        <di:waypoint x="990" y="483" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="994" y="320" width="22" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_0xvhy5v" bpmnElement="Flow_1yexaoj">
+        <di:waypoint x="650" y="165" />
+        <di:waypoint x="650" y="523" />
+        <di:waypoint x="940" y="523" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="654" y="341" width="22" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
